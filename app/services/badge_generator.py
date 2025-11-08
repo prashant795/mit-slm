@@ -176,16 +176,20 @@ async def generate_badge_metadata_stream_async(request) -> AsyncGenerator[Dict[s
     # Build the prompt
     prompt = f"""Generate Open Badges 3.0 compliant metadata from course content.
 
+
 COURSE CONTENT:
 {processed_input}
+
 
 BADGE STYLE: {random_params['badge_style']} - {settings.STYLE_DESCRIPTIONS[random_params['badge_style']]}
 BADGE TONE: {random_params['badge_tone']} - {settings.TONE_DESCRIPTIONS[random_params['badge_tone']]}
 BADGE LEVEL: {random_params['badge_level']} - {settings.LEVEL_DESCRIPTIONS[random_params['badge_level']]}
 CRITERION STYLE: {random_params['criterion_style']} - {settings.CRITERION_TEMPLATES[random_params['criterion_style']]}
 
+
 INSTITUTION: {request.institution or "Not specified"}
 CUSTOM INSTRUCTIONS: {request.custom_instructions or "None"}
+
 
 OUTPUT FORMAT: Return ONLY valid JSON in this exact format:
 {{
@@ -197,7 +201,11 @@ OUTPUT FORMAT: Return ONLY valid JSON in this exact format:
     "raw_model_output": "string"
 }}
 
+
 Generate badge metadata now:"""
+
+    # Get context length from request, fallback to model config default
+    context_length = getattr(request, "context_length", None) or settings.MODEL_CONFIG.get("num_ctx", 2048)
 
     # Stream the response using the new ollama service
     from app.services.ollama_client import ollama_client
@@ -209,7 +217,8 @@ Generate badge metadata now:"""
         max_tokens=settings.MODEL_CONFIG.get("num_predict", 400),
         top_p=settings.MODEL_CONFIG.get("top_p", 0.8),
         top_k=settings.MODEL_CONFIG.get("top_k", 30),
-        repeat_penalty=settings.MODEL_CONFIG.get("repeat_penalty", 1.05)
+        repeat_penalty=settings.MODEL_CONFIG.get("repeat_penalty", 1.05),
+        context_length=context_length   # pass user-controlled context length here
     ):
         if chunk.get("type") == "token":
             accumulated_text += chunk.get("content", "")
@@ -239,4 +248,3 @@ Generate badge metadata now:"""
                 }
         elif chunk.get("type") == "error":
             yield chunk
-
